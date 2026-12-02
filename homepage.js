@@ -74,3 +74,51 @@ if (motion.matches && 'IntersectionObserver' in window) {
   }, { threshold: 0.6 });
   observer.observe(count);
 }
+
+const hero = document.querySelector('.hero');
+const stage = hero.querySelector('.hero-stage');
+let pendingFrame = 0;
+function updateDay() {
+  pendingFrame = 0;
+  const distance = hero.offsetHeight - stage.offsetHeight;
+  const progress = Math.min(1, Math.max(0, (navigation.offsetHeight - hero.getBoundingClientRect().top) / Math.max(1, distance)));
+  hero.style.setProperty('--hero-size', 1 - progress * .503);
+  hero.style.setProperty('--hero-copy', Math.max(0, 1 - progress * 3));
+  hero.style.setProperty('--sheet-offset', (1 - progress) * 12 + '%');
+  hero.querySelector('.hero-content').inert = progress > .4;
+}
+function scheduleDay() {
+  if (motion.matches && !pendingFrame) pendingFrame = requestAnimationFrame(updateDay);
+}
+function setDayMotion() {
+  hero.classList.toggle('day-moving', motion.matches);
+  cancelAnimationFrame(pendingFrame);
+  pendingFrame = 0;
+  if (motion.matches) scheduleDay();
+  else {
+    hero.style.removeProperty('--hero-copy');
+    hero.querySelector('.hero-content').inert = false;
+  }
+}
+setDayMotion();
+motion.addEventListener('change', setDayMotion);
+window.addEventListener('scroll', scheduleDay, { passive: true });
+window.addEventListener('resize', scheduleDay);
+
+for (const sport of sports) {
+  let start;
+  sport.addEventListener('touchstart', event => {
+    start = event.touches[0];
+  }, { passive: true });
+  sport.addEventListener('touchend', event => {
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.clientX;
+    const dy = event.changedTouches[0].clientY - start.clientY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const next = sport.querySelector('.next-photo');
+      const steps = dx < 0 ? 1 : next.dataset.photos.split(' ').length - 1;
+      for (let i = 0; i < steps; i++) next.click();
+    }
+    start = undefined;
+  }, { passive: true });
+}
