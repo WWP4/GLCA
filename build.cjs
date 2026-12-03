@@ -24,4 +24,19 @@ html=html.replace(/<section\s+id="s2"/,"<section id=\"training\" data-nav=\"dark
 html=html.replace('</body>','<script src="/training.js"></script></body>');
 fs.writeFileSync('dist/training.js',"(() => {\n const chapter=document.querySelector('#training');\n const video=chapter.querySelector('video');\n const copy=chapter.querySelector('.training-copy');\n if (!window.gsap || !window.ScrollTrigger || matchMedia('(prefers-reduced-motion: reduce)').matches) {\n   chapter.classList.add('training-static');\n   video.controls=true;\n   return;\n }\n const playhead={time:0};\n const seek=()=>{\n   if (!video.seeking && Number.isFinite(video.duration) && Math.abs(video.currentTime-playhead.time)>.06)\n     video.currentTime=Math.min(playhead.time,video.duration-.04);\n };\n video.addEventListener('loadedmetadata',seek);\n video.addEventListener('seeked',seek);\n video.preload='auto';\n gsap.timeline({defaults:{ease:'none'},scrollTrigger:{trigger:chapter,start:'top top',end:'bottom bottom',scrub:.2}})\n   .fromTo(video,{width:'100%',height:'100svh'},{width:()=>Math.min(chapter.clientWidth,video.parentElement.clientHeight*.48)+'px',height:'85svh',duration:.22,ease:'power2.inOut'},.05)\n   .fromTo(copy,{autoAlpha:0,y:14},{autoAlpha:1,y:0,duration:.1},.24)\n   .to(playhead,{time:15,duration:.92,onUpdate:seek},0)\n   .to(copy,{autoAlpha:0,duration:.1},.9);\n})();");
 fs.writeFileSync('dist/gsa-training.mp4',Buffer.from(fs.readFileSync(path.join(__dirname,'gsa-training.mp4.b64'),'utf8'),'base64'));
+
+const collageMarkup='<iframe class="collage-film" src="/training-collage.html?render=1" title="How we train — Gateway Sports Academy" tabindex="-1" aria-hidden="true"></iframe>';
+html=html.replace(/<video class="training-video"[\s\S]*?<\/video><div class="training-copy">[\s\S]*?<\/div>/,collageMarkup+'<h2 id="training-title" class="collage-label">How we train</h2>');
+html=html.replace('</head>','<style>#training{height:345svh!important;overflow:visible!important}.training-stage{height:100svh;position:sticky;top:0}.collage-film{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}.collage-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(prefers-reduced-motion:reduce){#training{height:100svh!important}.training-stage{position:relative}}</style></head>');
+fs.copyFileSync('training-collage.html','dist/training-collage.html');
+fs.cpSync('collage','dist/collage',{recursive:true});
+fs.writeFileSync('dist/training.js',`(()=>{
+const chapter=document.querySelector('#training'), frame=chapter.querySelector('iframe');
+let queued=false,last=-1;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(){queued=false;const api=frame.contentWindow?.study;if(!api?.ready)return;const p=Math.max(0,Math.min(1,-chapter.getBoundingClientRect().top/Math.max(1,chapter.offsetHeight-frame.offsetHeight)));const t=reduced?5.8:2.65+p*(api.duration-2.65);if(Math.abs(t-last)>.005){api.frameAt(t);last=t;}}
+function queue(){if(!queued){queued=true;requestAnimationFrame(draw)}}
+window.addEventListener('scroll',queue,{passive:true});window.addEventListener('resize',()=>{last=-1;queue()});frame.addEventListener('load',()=>{last=-1;queue()});let poll=setInterval(()=>{if(frame.contentWindow?.study?.ready){clearInterval(poll);queue();window.ScrollTrigger?.refresh()}},100);setTimeout(()=>clearInterval(poll),30000);queue();
+})();`);
+
 fs.writeFileSync('dist/index.html',html);fs.writeFileSync('dist/robots.txt','User-agent: *\nDisallow: /\n');console.log('Generated responsive GLCA homepage');
